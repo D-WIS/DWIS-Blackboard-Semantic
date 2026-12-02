@@ -28,13 +28,22 @@ public static class SemanticOptions
     /// <summary>The configuration section of the inference rules (decision D-64).</summary>
     public const string InferenceSection = "Inference";
 
+    /// <summary>The configuration section of the security profile and the deployment certificate (specification section 7, D-69, D-72).</summary>
+    public const string SecuritySection = Security.SecurityOptions.Section;
+
     /// <summary>The sections the service reads, in the order the effective configuration is printed.</summary>
-    public static IReadOnlyList<string> Sections { get; } = [StoreSection, VocabularySection, ValidationSection, QuerySection, StagingSection, InferenceSection];
+    public static IReadOnlyList<string> Sections { get; } = [SecuritySection, StoreSection, VocabularySection, ValidationSection, QuerySection, StagingSection, InferenceSection];
 
     /// <summary>Layer 1 of section 8: the defaults in code, as configuration keys.</summary>
     public static IReadOnlyDictionary<string, string?> Defaults { get; } = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
     {
+        [$"{SecuritySection}:Profile"] = Security.SecurityProfiles.ProductionName,
+        [$"{SecuritySection}:Certificate:File"] = "",
+        [$"{SecuritySection}:Certificate:KeyFile"] = "",
+        [$"{SecuritySection}:Certificate:KeyPasswordFile"] = "",
         [$"{StoreSection}:BaseUrl"] = "http://localhost:3030/",
+        [$"{StoreSection}:Username"] = "",
+        [$"{StoreSection}:PasswordFile"] = "",
         [$"{StoreSection}:LiveDataset"] = "dwis",
         [$"{StoreSection}:QuarantineDataset"] = "dwis-quarantine",
         [$"{StoreSection}:InferenceDataset"] = "dwis-inf",

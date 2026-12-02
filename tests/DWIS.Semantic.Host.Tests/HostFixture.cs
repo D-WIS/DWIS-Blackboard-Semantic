@@ -132,6 +132,8 @@ public sealed class HostFixture : IAsyncLifetime
         await Store.PutGraphAsync(Dataset.Live, VocabularyGraph, vocabulary);
         await Store.PutGraphAsync(Dataset.Live, UnitsGraph, units);
 
+        // The lab profile (specification section 7), as the compose stack sets it: the host runs production by default (M5.8).
+        Environment.SetEnvironmentVariable("DWIS__Semantic__Profile", "lab");
         Environment.SetEnvironmentVariable("DWIS__Store__BaseUrl", _fuseki.BaseUrl.ToString());
         Environment.SetEnvironmentVariable("DWIS__Vocabulary__Version", Version);
         Environment.SetEnvironmentVariable("DWIS__Vocabulary__RetrySeconds", "1");

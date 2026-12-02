@@ -113,7 +113,7 @@ public sealed class FusekiStore : ITripleStore
         }
         catch (OperationCanceledException e) when (limit.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
-            throw new StoreTimeoutException($"The store did not answer the query within {options.Timeout.TotalSeconds:0.#} s.", e);
+            throw new StoreTimeoutException($"The store did not answer the query within {options.Timeout.TotalSeconds:0.#} s.", options.Timeout, e);
         }
 
         using (response)
