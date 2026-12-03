@@ -64,6 +64,13 @@ public sealed class StoreTimeoutException : StoreException
         Limit = limit;
     }
 
+    /// <summary>Creates the exception with the limit that was hit and the cancellation that hit it.</summary>
+    public StoreTimeoutException(string message, TimeSpan limit, Exception innerException)
+        : base(message, innerException)
+    {
+        Limit = limit;
+    }
+
     /// <summary>The limit that was hit.</summary>
     public TimeSpan Limit { get; }
 }

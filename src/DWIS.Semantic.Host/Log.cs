@@ -50,4 +50,10 @@ internal static partial class Log
 
     [LoggerMessage(9, LogLevel.Information, "Vocabulary changed to {Version} from {Previous}: {Manifests} manifests re-derived, {CoreOnly} became core-only")]
     public static partial void VocabularyChanged(ILogger logger, string version, string previous, int manifests, int coreOnly);
+
+    [LoggerMessage(17, LogLevel.Warning, "{Announcement}: the HTTP API and the gRPC service are plain HTTP on {Urls}, no client certificate is asked, the store at {Store} is reached without TLS or a password; not for production (specification section 7, T-SEC-5)")]
+    public static partial void LabProfile(ILogger logger, string announcement, string urls, Uri store);
+
+    [LoggerMessage(18, LogLevel.Information, "Production profile: TLS on {Urls} with the deployment certificate {Subject} ({Thumbprint}), a client certificate required on every call; the store at {Store} over TLS as user {User} (decision D-72)")]
+    public static partial void ProductionProfile(ILogger logger, string urls, string subject, string thumbprint, Uri store, string user);
 }

@@ -82,6 +82,23 @@ public sealed class SparqlEndpointTests
     }
 
     [Fact]
+    public async Task The_time_limit_answers_504_with_the_reason()
+    {
+        // T-SEC-4 (R-SEM-8, Appendix E.3): the store's time limit, pinned at the API. A four-way cross product of the
+        // vocabulary graph is billions of rows and nothing is streamed before the end; one second is not enough.
+        _host.SkipUnlessAvailable();
+        using var factory = _host.Factory.WithWebHostBuilder(b => b.ConfigureServices(s => s.PostConfigure<QueryLimits>(q => q.TimeoutSeconds = 1)));
+        using var client = factory.CreateClient();
+        await HostFixture.WaitUntilLoadedAsync(client);
+        var slow = $"SELECT (COUNT(*) AS ?n) WHERE {{ GRAPH <{_host.VocabularyGraph}> {{ ?a ?b ?c . ?d ?e ?f . ?g ?h ?i . ?j ?k ?l }} }}";
+
+        using var response = await client.GetAsync(new Uri("/api/v1/sparql?query=" + Uri.EscapeDataString(slow), UriKind.Relative));
+
+        response.StatusCode.Should().Be(HttpStatusCode.GatewayTimeout);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("did not finish within 1 s");
+    }
+
+    [Fact]
     public async Task A_bad_query_is_400_and_no_query_is_400()
     {
         _host.SkipUnlessAvailable();
