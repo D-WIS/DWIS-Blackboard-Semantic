@@ -45,6 +45,7 @@ Routes of milestone 1 (specification 3.4), all under `/api/v1`:
 | Route | What it does |
 |---|---|
 | `POST /manifests` | takes a manifest JSON (the `DWIS.API.DTO` shape, either namespace), runs the pipeline and writes the asserted, inferred and provenance graphs; answers with the report of Appendix C.9 (`accepted`, findings, `live`, statistics). Same manifest again: the stored report, nothing written; a live id with other content: replaced |
+| `POST /manifests/validate` | runs the pure part of the pipeline on a manifest JSON (names and validity flags, the triples, the pre-processing pass, the split: Appendix C.2 to C.5) and answers with the report so far (`accepted`, the findings, `live`; no statistics); nothing is written, no manifest goes live. What the DevKit's `validate_manifest` tool calls (Appendix I, M5.11) |
 | `PUT /manifests/{provider}/{name}` | the same for a manifest whose own id must match the route (C.7, update); the graphs are replaced in one update once the new ones are computed, so a reader sees the old manifest, the new one or none, never a mix |
 | `DELETE /manifests/{provider}/{name}` | drops the manifest's graphs, quarantine included (C.7, remove); 204, or 404 when the id is not live |
 | `GET /manifests`, `GET /manifests/{provider}/{name}` | the live manifests from their provenance, each with its `origin` (`local`, or `hub:{group}:{sender}` for a manifest a peer sent through the hub, as the real-time process says at prepare; M5.3); one stored report |

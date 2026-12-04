@@ -30,6 +30,9 @@ internal static partial class Log
     [LoggerMessage(10, LogLevel.Information, "Manifest {Id} prepared over gRPC: accepted {Accepted}, already live {AlreadyLive}, {Variables} variables to create")]
     public static partial void ManifestPrepared(ILogger logger, string id, bool accepted, bool alreadyLive, int variables);
 
+    [LoggerMessage(19, LogLevel.Information, "Manifest {Id} validated, nothing written: accepted {Accepted}, {Errors} errors, {Warnings} warnings")]
+    public static partial void ManifestValidated(ILogger logger, string id, bool accepted, int errors, int warnings);
+
     [LoggerMessage(11, LogLevel.Information, "Query {Id} registered by {Owner}: {Rows} rows in the snapshot")]
     public static partial void QueryRegistered(ILogger logger, int id, string owner, int rows);
 

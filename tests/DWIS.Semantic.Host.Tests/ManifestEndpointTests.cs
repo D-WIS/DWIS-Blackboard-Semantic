@@ -28,6 +28,45 @@ public sealed class ManifestEndpointTests
     }
 
     [Fact]
+    public async Task Validate_reports_without_writing()
+    {
+        _host.SkipUnlessAvailable();
+        using var client = _host.CreateClient();
+        await HostFixture.WaitUntilLoadedAsync(client);
+
+        // The SmartConnect manifest under a name of its own: the report of the pre-processing pass, accepted, and no manifest live afterwards.
+        var json = (await File.ReadAllTextAsync(HostFixture.ManifestPath("smartconnect.manifest.json"))).Replace("\"SmartConnect rig signals\"", "\"validate only\"", StringComparison.Ordinal);
+        var id = ManifestId.Of("SmartConnect", "validate only");
+        using var content = new StringContent(json, Encoding.UTF8, "application/json");
+        using var response = await client.PostAsync(new Uri("/api/v1/manifests/validate", UriKind.Relative), content);
+        var body = await response.Content.ReadAsStringAsync();
+        response.StatusCode.Should().Be(HttpStatusCode.OK, body);
+        var report = ReportJson.Parse(body);
+        report.ManifestId.Should().Be(id.Value);
+        report.Accepted.Should().BeTrue();
+        report.Counts.Errors.Should().Be(0);
+        report.Counts.Warnings.Should().Be(254 + 303 + 22 + 4);
+        report.Statistics.CommitMs.Should().Be(0, "nothing is committed");
+        using var stored = await client.GetAsync(new Uri($"/api/v1/manifests/{id.Value}", UriKind.Relative));
+        stored.StatusCode.Should().Be(HttpStatusCode.NotFound, "validation writes nothing");
+        (await AskAsync(client, $"ASK {{ GRAPH <{id.AssertedGraph}> {{ ?s ?p ?o }} }}")).Should().BeFalse();
+
+        // A manifest with an unknown class is reported as not accepted, still nothing written.
+        using var bad = new StringContent(await File.ReadAllTextAsync(HostFixture.ManifestPath("smartconnect-unknown-class.manifest.json")), Encoding.UTF8, "application/json");
+        using var badResponse = await client.PostAsync(new Uri("/api/v1/manifests/validate", UriKind.Relative), bad);
+        var badBody = await badResponse.Content.ReadAsStringAsync();
+        badResponse.StatusCode.Should().Be(HttpStatusCode.OK, badBody);
+        var badReport = ReportJson.Parse(badBody);
+        badReport.Accepted.Should().BeFalse();
+        badReport.Counts.Errors.Should().BeGreaterThan(0);
+
+        // Not a manifest at all: 400.
+        using var junk = new StringContent("{\"hello\": 1}", Encoding.UTF8, "application/json");
+        using var junkResponse = await client.PostAsync(new Uri("/api/v1/manifests/validate", UriKind.Relative), junk);
+        junkResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
     public async Task Inject_list_query_reject_and_restore()
     {
         _host.SkipUnlessAvailable();
