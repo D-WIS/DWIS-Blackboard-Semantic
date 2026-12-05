@@ -48,6 +48,8 @@ public sealed record ValidationPolicy
         [
             ManifestPreparation.InjectedVariableDropped,
             ManifestPreparation.ValidityFlagAdded,
+            ManifestPreparation.DuplicateId,
+            ManifestPreparation.InjectionInformationDefaulted,
             ManifestGraphBuilder.ReferenceToInjectedVariable,
             ManifestGraphBuilder.UnknownNamespaceAlias,
             ManifestGraphBuilder.IncompleteReference,

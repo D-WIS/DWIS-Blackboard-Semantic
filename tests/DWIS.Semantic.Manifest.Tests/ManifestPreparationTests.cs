@@ -76,4 +76,61 @@ public sealed class ManifestPreparationTests
 
         ManifestJson.Serialize(manifest).Should().Be(before);
     }
+
+    [Fact]
+    public void A_manifest_without_injection_information_gets_the_default_aliases_and_a_note()
+    {
+        // Note 64 of the design repository (M6.13): the old DTOs serialise an explicit null, which the old server took.
+        const string json = """
+            {
+              "ManifestName": "bare",
+              "Provider": { "Name": "Rig", "Company": "Test" },
+              "InjectionInformation": null,
+              "InjectedVariables": null,
+              "InjectedNodes": [ { "TypeDictionaryURI": "Measurement", "UniqueName": "spp#01" } ],
+              "InjectedReferences": [ { "Subject": { "NameSpace": "Nodes", "ID": "spp#01" }, "VerbURI": "http://ddhub.no/HasDynamicValue", "Object": { "NameSpace": "ProvidedVariables", "ID": "spp" } } ],
+              "ProvidedVariables": [ { "VariableID": "spp", "DataType": "double" } ]
+            }
+            """;
+
+        var prepared = ManifestPreparation.Prepare(ManifestJson.Parse(json));
+
+        prepared.Completed.InjectionInformation.Should().BeEquivalentTo(new InjectionInformation());
+        prepared.AddedValidityFlags.Should().Equal("spp");
+        prepared.Notes.Should().ContainSingle(n => n.Code == ManifestPreparation.InjectionInformationDefaulted && n.Severity == NoteSeverity.Info);
+
+        // The graph builds on the defaults as if the manifest had declared them.
+        var graph = ManifestGraphBuilder.Build(prepared);
+        graph.Notes.Should().BeEmpty();
+        graph.References.Should().Be(1 + 1);
+    }
+
+    [Fact]
+    public void A_repeated_variable_id_or_unique_name_is_kept_once_with_a_warning()
+    {
+        // Note 57 of the design repository (M6.13): the old server's CLI example lists DownholePressure twice in both lists.
+        var manifest = Fixture.Small() with
+        {
+            ProvidedVariables = [new ProvidedVariable { VariableID = "spp", DataType = "double" }, new ProvidedVariable { VariableID = "spp", DataType = "float" }, new ProvidedVariable { VariableID = "wob", DataType = "double" }],
+            InjectedNodes =
+            [
+                new InjectedNode { UniqueName = "spp#01", TypeDictionaryURI = "Measurement" },
+                new InjectedNode { UniqueName = "spp#01", TypeDictionaryURI = "Measurement" },
+                new InjectedNode { UniqueName = "spp#01", TypeDictionaryURI = "Measurement" },
+                new InjectedNode { UniqueName = "window", TypeDictionaryURI = "TimeWindow" },
+            ],
+        };
+
+        var prepared = ManifestPreparation.Prepare(manifest);
+
+        prepared.Completed.ProvidedVariables.Select(v => v.VariableID).Should().Equal("spp", "wob", "spp_validitySignal", "wob_validitySignal");
+        prepared.Completed.ProvidedVariables[0].DataType.Should().Be("double", "the first entry is kept");
+        prepared.Completed.InjectedNodes.Select(n => n.UniqueName).Should().Equal("spp#01", "window");
+        prepared.AddedValidityFlags.Should().Equal("spp", "wob");
+        var duplicates = prepared.Notes.Where(n => n.Code == ManifestPreparation.DuplicateId).ToList();
+        duplicates.Should().HaveCount(2).And.OnlyContain(n => n.Severity == NoteSeverity.Warning && n.Subject == (n.Message.StartsWith("Variable") ? "spp" : "spp#01"));
+        duplicates.Select(n => n.Message).Should().Equal(
+            "Variable id 'spp' appears 2 times among the provided variables; the first entry is kept.",
+            "Unique name 'spp#01' appears 3 times among the injected nodes; the first entry is kept.");
+    }
 }

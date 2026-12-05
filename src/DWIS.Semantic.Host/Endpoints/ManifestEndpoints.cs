@@ -51,7 +51,7 @@ public static class ManifestEndpoints
             return (null, null, TypedResults.Problem(e.Message, statusCode: StatusCodes.Status400BadRequest, title: "Not a manifest"));
         }
 
-        if (string.IsNullOrWhiteSpace(manifest.Provider.Name) || string.IsNullOrWhiteSpace(manifest.ManifestName))
+        if (string.IsNullOrWhiteSpace(manifest.Provider?.Name) || string.IsNullOrWhiteSpace(manifest.ManifestName))
         {
             return (null, null, TypedResults.Problem("A manifest needs a provider name and a manifest name.", statusCode: StatusCodes.Status400BadRequest, title: "Not a manifest"));
         }

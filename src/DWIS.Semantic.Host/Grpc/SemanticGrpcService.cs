@@ -62,7 +62,7 @@ public sealed class SemanticGrpcService : GrpcSemantic.SemanticBase
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Not a manifest: " + e.Message));
         }
 
-        if (string.IsNullOrWhiteSpace(manifest.Provider.Name) || string.IsNullOrWhiteSpace(manifest.ManifestName))
+        if (string.IsNullOrWhiteSpace(manifest.Provider?.Name) || string.IsNullOrWhiteSpace(manifest.ManifestName))
         {
             throw new RpcException(new Status(StatusCode.InvalidArgument, "A manifest needs a provider name and a manifest name."));
         }

@@ -153,6 +153,23 @@ public sealed class ManifestGraphBuilderTests
         ]);
     }
 
+    [Fact]
+    public void A_legacy_namespace_written_without_its_slash_is_translated_like_the_others()
+    {
+        // Note 55 of the design repository (M6.13): the RigOS manifest writes "http://ddhub.no" and asserts classes the
+        // vocabulary does not have; they used to reach the store as http://ddhub.no/Advice, the one legacy IRI stored.
+        var manifest = Fixture.Small(
+            new InjectedReference { Subject = Fixture.Nodes("spp#01"), VerbURI = "http://ddhub.no/BelongsToClass", Object = new NodeIdentifier { NameSpace = "http://ddhub.no", ID = "Advice" } },
+            new InjectedReference { Subject = Fixture.Nodes("spp#01"), VerbURI = "http://ddhub.no/IsMeasuredBy", Object = new NodeIdentifier { NameSpace = "http://ddhub.no", ID = "PressureSensor" } });
+
+        var graph = ManifestGraphBuilder.Build(ManifestPreparation.Prepare(manifest));
+
+        graph.Notes.Should().BeEmpty();
+        Select(graph.Graph, "SELECT ?class WHERE { ?s a ?class FILTER (STR(?s) = 'http://d-wis.org/Rig/spp#01') }").Should().Contain("http://d-wis.org/Advice", "the class assertion is canonical even for a class the vocabulary lacks (the pass reports it)");
+        Count(graph.Graph, $"SELECT (COUNT(*) AS ?n) WHERE {{ <http://d-wis.org/Rig/spp#01> <{Dwis}IsMeasuredBy> ?b . ?b a <{Dwis}PressureSensor> FILTER (isBlank(?b)) }}").Should().Be(1, "the namespace without its slash is still the root, so the blank node rule applies");
+        Count(graph.Graph, "SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o FILTER (STRSTARTS(STR(?s), 'http://ddhub.no') || STRSTARTS(STR(?p), 'http://ddhub.no') || (isIRI(?o) && STRSTARTS(STR(?o), 'http://ddhub.no'))) }").Should().Be(0, "T-SEM-4");
+    }
+
     private static int Count(IGraph graph, string query) => int.Parse(Select(graph, query).Single(), System.Globalization.CultureInfo.InvariantCulture);
 
     private static List<string> Select(IGraph graph, string query)
