@@ -46,6 +46,8 @@ The manifest step (`DWIS.Semantic.Manifest`) reports what it changed or could no
 |---|---|---|---|
 | `validity-flag-added` | a provided variable had no validity flag, so one was added (`{id}_validitySignal`; decision D-23) | info | `ManifestPreparation.cs` |
 | `injected-variable-dropped` | the manifest declares injected variables; they are dropped (decision D-26) | warning | `ManifestPreparation.cs` |
+| `duplicate-id` | a variable id is listed more than once among the provided variables, or a unique name more than once among the injected nodes; the first entry is kept (the old server's CLI example lists `DownholePressure` twice in both; `focus` is the id) | warning | `ManifestPreparation.cs` |
+| `injection-information-defaulted` | the manifest carries no `InjectionInformation` (an explicit null, as the old DTOs serialise it); the default aliases `Nodes`, `ProvidedVariables`, `Variables`, `Vocabulary` are used | info | `ManifestPreparation.cs` |
 | `reference-to-injected-variable` | a reference names a dropped injected variable; the reference is dropped | warning | `ManifestGraphBuilder.cs` |
 | `incomplete-reference` | a reference has an empty subject, verb or object | error | `ManifestGraphBuilder.cs` |
 | `unknown-namespace-alias` | a reference uses a namespace alias the manifest does not declare | error | `ManifestGraphBuilder.cs` |

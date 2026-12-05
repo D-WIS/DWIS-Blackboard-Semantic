@@ -191,6 +191,13 @@ public static class ManifestGraphBuilder
 
         if (ManifestIris.IsAbsolute(ns))
         {
+            // A namespace written without its closing slash (the RigOS manifest writes "http://ddhub.no") is the
+            // same namespace: it gets the slash before the translation, so that no legacy IRI reaches the store (note 55).
+            if (!ns.EndsWith('/') && !ns.EndsWith('#'))
+            {
+                ns += "/";
+            }
+
             var canonicalNs = Namespaces.ToCanonical(ns);
             var isRoot = canonicalNs == Namespaces.Canonical;
             if (ManifestIris.IsAbsolute(id))

@@ -91,13 +91,13 @@ public sealed class ManifestLibraryTests
 
             // The F.3 query by class now answers four signals: the SmartConnect one and the standpipe pressure of three library providers.
             (await SelectAsync(client, SppByClass)).Should().BeEquivalentTo([.. byClass, "http://d-wis.org/DDHub_CLI/Variables/DDHub_CLI.SPP", "http://d-wis.org/openLAB/Variables/openLAB.SPP", "http://d-wis.org/WellARig/Variables/WellARig.spp"]);
-            // No legacy IRI is stored (T-SEM-4), except the two classes of the RigOS manifest that the vocabulary does not have:
-            // the service keeps an unknown class as written today (a Semantic issue of 25 November 2026 tracks it); pinned here on purpose.
+            // No legacy IRI is stored (T-SEM-4), the two unknown classes of the RigOS manifest included: it writes its
+            // namespace as "http://ddhub.no" without the slash, which the builder translates since M6.13 (note 55).
             var legacy = await SelectAsync(client, """
-                SELECT DISTINCT ?legacy WHERE { ?s ?p ?o . BIND (IF(STRSTARTS(STR(?s), "http://ddhub.no/"), ?s, IF(STRSTARTS(STR(?p), "http://ddhub.no/"), ?p, ?o)) AS ?legacy)
-                                               FILTER (isIRI(?legacy) && STRSTARTS(STR(?legacy), "http://ddhub.no/")) }
+                SELECT DISTINCT ?legacy WHERE { ?s ?p ?o . BIND (IF(STRSTARTS(STR(?s), "http://ddhub.no"), ?s, IF(STRSTARTS(STR(?p), "http://ddhub.no"), ?p, ?o)) AS ?legacy)
+                                               FILTER (isIRI(?legacy) && STRSTARTS(STR(?legacy), "http://ddhub.no")) }
                 """);
-            legacy.Should().BeEquivalentTo(["http://ddhub.no/Advice", "http://ddhub.no/JSonDataType"], "only the unknown classes of the RigOS manifest keep their legacy IRI");
+            legacy.Should().BeEmpty("no legacy IRI reaches the store, whatever the manifest writes");
         }
         finally
         {
