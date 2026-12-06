@@ -97,7 +97,7 @@ public sealed class ManifestPreparationTests
 
         prepared.Completed.InjectionInformation.Should().BeEquivalentTo(new InjectionInformation());
         prepared.AddedValidityFlags.Should().Equal("spp");
-        prepared.Notes.Should().ContainSingle(n => n.Code == ManifestPreparation.InjectionInformationDefaulted && n.Severity == NoteSeverity.Info);
+        prepared.Notes.Should().NotContain(n => n.Code == "injection-information-defaulted", "the contract reads a null as the default aliases itself since 1.0.0-edge.10 (M6.3), so the service has nothing to default and nothing to say");
 
         // The graph builds on the defaults as if the manifest had declared them.
         var graph = ManifestGraphBuilder.Build(prepared);

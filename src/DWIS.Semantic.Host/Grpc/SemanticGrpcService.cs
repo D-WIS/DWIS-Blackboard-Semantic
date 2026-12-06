@@ -3,6 +3,7 @@ using DWIS.Blackboard.Contracts.Grpc;
 using DWIS.Blackboard.Contracts.Manifests;
 using DWIS.Blackboard.Contracts.Reports;
 using DWIS.Semantic.Host.Endpoints;
+using DWIS.Semantic.Host.Security;
 using DWIS.Semantic.Ingest;
 using DWIS.Semantic.QueryRegistration;
 using DWIS.Semantic.Store;
@@ -24,7 +25,8 @@ namespace DWIS.Semantic.Host.Grpc;
 /// remove, the list for the rebuild after a restart, the query and resources facades, the vocabulary, and the
 /// query registration (register with a full snapshot, unregister, release an owner, one <c>WatchQueries</c>
 /// stream per real-time process with every diff of every registered query). Errors are the status codes the
-/// proto file names.
+/// proto file names; a prepare or a removal whose caller is not bound to the provider in the providers file answers
+/// <c>PermissionDenied</c> in production (T-SEC-3, D-82, M6.5).
 /// </summary>
 public sealed class SemanticGrpcService : GrpcSemantic.SemanticBase
 {
@@ -34,11 +36,13 @@ public sealed class SemanticGrpcService : GrpcSemantic.SemanticBase
     private readonly QueryManager _queries;
     private readonly QueryDiffBroadcaster _diffs;
     private readonly QueryLimits _limits;
+    private readonly ManifestAuthorization _authorization;
     private readonly ILogger<SemanticGrpcService> _logger;
 
     /// <summary>Creates the service over the host's parts.</summary>
-    public SemanticGrpcService(IngestPipeline pipeline, VocabularyState vocabulary, ITripleStore store, QueryManager queries, QueryDiffBroadcaster diffs, IOptions<QueryLimits> limits, ILogger<SemanticGrpcService> logger)
+    public SemanticGrpcService(IngestPipeline pipeline, VocabularyState vocabulary, ITripleStore store, QueryManager queries, QueryDiffBroadcaster diffs, IOptions<QueryLimits> limits, ManifestAuthorization authorization, ILogger<SemanticGrpcService> logger)
     {
+        _authorization = authorization;
         _pipeline = pipeline;
         _vocabulary = vocabulary;
         _store = store;
@@ -51,7 +55,6 @@ public sealed class SemanticGrpcService : GrpcSemantic.SemanticBase
     /// <inheritdoc />
     public override async Task<PrepareResult> PrepareManifest(PrepareRequest request, ServerCallContext context)
     {
-        var model = _vocabulary.Model ?? throw new RpcException(new Status(StatusCode.FailedPrecondition, _vocabulary.Error ?? "The vocabulary is not loaded yet."));
         Blackboard.Contracts.Manifests.Manifest manifest;
         try
         {
@@ -67,9 +70,23 @@ public sealed class SemanticGrpcService : GrpcSemantic.SemanticBase
             throw new RpcException(new Status(StatusCode.InvalidArgument, "A manifest needs a provider name and a manifest name."));
         }
 
+        // The caller's right comes before the vocabulary (T-SEC-3): a refusal needs no model and must not wait for one.
+        ManifestId id;
         try
         {
-            var outcome = await _pipeline.StageAsync(manifest, model, _vocabulary.Policy, string.IsNullOrWhiteSpace(request.Origin) ? "local" : request.Origin, context.CancellationToken).ConfigureAwait(false);
+            id = ManifestId.Of(manifest);
+        }
+        catch (ArgumentException e)
+        {
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Not a manifest: " + e.Message));
+        }
+        var origin = string.IsNullOrWhiteSpace(request.Origin) ? "local" : request.Origin;
+        Refuse(id, request.Caller, origin, "prepare");
+        var model = _vocabulary.Model ?? throw new RpcException(new Status(StatusCode.FailedPrecondition, _vocabulary.Error ?? "The vocabulary is not loaded yet."));
+
+        try
+        {
+            var outcome = await _pipeline.StageAsync(manifest, model, _vocabulary.Policy, origin, context.CancellationToken).ConfigureAwait(false);
             Log.ManifestPrepared(_logger, outcome.Id.Value, outcome.Report.Accepted, outcome.AlreadyLive, outcome.Variables.Count);
             var result = new PrepareResult
             {
@@ -120,9 +137,10 @@ public sealed class SemanticGrpcService : GrpcSemantic.SemanticBase
     }
 
     /// <inheritdoc />
-    public override async Task<RemoveResult> RemoveManifest(ManifestRef request, ServerCallContext context)
+    public override async Task<RemoveResult> RemoveManifest(RemoveRequest request, ServerCallContext context)
     {
-        var id = IdOf(request);
+        var id = IdOf(request.Provider, request.Name);
+        Refuse(id, request.Caller, null, "remove");
         try
         {
             var removed = await _pipeline.RemoveAsync(id, context.CancellationToken).ConfigureAwait(false);
@@ -334,6 +352,16 @@ public sealed class SemanticGrpcService : GrpcSemantic.SemanticBase
 
     private static string OwnerOf(string? owner) => string.IsNullOrWhiteSpace(owner) ? "real-time" : owner;
 
+    /// <summary>Ends the call with <c>PermissionDenied</c> and the reason when the caller may not change the provider's manifests (T-SEC-3).</summary>
+    private void Refuse(ManifestId id, string? caller, string? origin, string action)
+    {
+        if (_authorization.Refusal(id.Provider, caller, origin, action) is { } reason)
+        {
+            Log.ManifestRefused(_logger, id.Value, action, reason);
+            throw new RpcException(new Status(StatusCode.PermissionDenied, reason));
+        }
+    }
+
     private static Blackboard.Contracts.Grpc.QueryDiff ToProto(QueryRegistration.QueryDiff diff)
     {
         var result = new Blackboard.Contracts.Grpc.QueryDiff { QueryId = diff.QueryId, At = Timestamp.FromDateTimeOffset(DateTimeOffset.UtcNow) };
@@ -345,15 +373,17 @@ public sealed class SemanticGrpcService : GrpcSemantic.SemanticBase
 
     private static ManifestRef Ref(ManifestId id) => new() { Provider = id.Provider, Name = id.Name };
 
-    private static ManifestId IdOf(ManifestRef? reference)
+    private static ManifestId IdOf(ManifestRef? reference) => IdOf(reference?.Provider, reference?.Name);
+
+    private static ManifestId IdOf(string? provider, string? name)
     {
-        if (reference is null || string.IsNullOrWhiteSpace(reference.Provider) || string.IsNullOrWhiteSpace(reference.Name))
+        if (string.IsNullOrWhiteSpace(provider) || string.IsNullOrWhiteSpace(name))
         {
             throw new RpcException(new Status(StatusCode.InvalidArgument, "A manifest reference needs a provider and a name."));
         }
 
-        return ManifestId.Parse($"{reference.Provider}/{reference.Name}")
-            ?? throw new RpcException(new Status(StatusCode.InvalidArgument, $"'{reference.Provider}/{reference.Name}' is not a manifest id."));
+        return ManifestId.Parse($"{provider}/{name}")
+            ?? throw new RpcException(new Status(StatusCode.InvalidArgument, $"'{provider}/{name}' is not a manifest id."));
     }
 
     private static GrpcProvidedVariable ToProto(VariableToCreate variable)
