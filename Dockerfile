@@ -15,8 +15,9 @@ COPY --from=build /app .
 # come from the Kestrel section of appsettings.json. The production profile, the default (specification 7,
 # Appendix E, decision D-72), serves both over TLS from the PEM files named by DWIS__Semantic__Certificate__File
 # and __KeyFile, requires a client certificate, and reaches the store over https:// with the user of
-# DWIS__Store__Username and the password file DWIS__Store__PasswordFile; without them it refuses to start and
-# says so. DWIS_PROFILE=lab runs plain HTTP everywhere, as the Tests stack does.
+# DWIS__Store__Username and the password file DWIS__Store__PasswordFile, and reads the providers file named by
+# DWIS__Semantic__Providers__File (/config/providers.json, T-SEC-3); without them it refuses to start and says so.
+# DWIS_PROFILE=lab runs plain HTTP everywhere, as the Tests stack does.
 EXPOSE 8080 8081
 USER app
 ENTRYPOINT ["dotnet", "DWIS.Semantic.Host.dll"]

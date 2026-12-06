@@ -51,6 +51,12 @@ internal static partial class Log
     [LoggerMessage(8, LogLevel.Information, "Manifest {Id} removed")]
     public static partial void ManifestRemoved(ILogger logger, string id);
 
+    [LoggerMessage(20, LogLevel.Warning, "Manifest {Id} not {Action}d: {Reason}")]
+    public static partial void ManifestRefused(ILogger logger, string id, string action, string reason);
+
+    [LoggerMessage(21, LogLevel.Information, "Providers file {File}: {Providers} providers bound to their identities (T-SEC-3, decision D-82)")]
+    public static partial void ProvidersFile(ILogger logger, string file, int providers);
+
     [LoggerMessage(9, LogLevel.Information, "Vocabulary changed to {Version} from {Previous}: {Manifests} manifests re-derived, {CoreOnly} became core-only")]
     public static partial void VocabularyChanged(ILogger logger, string version, string previous, int manifests, int coreOnly);
 

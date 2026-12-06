@@ -103,10 +103,11 @@ public sealed class GrpcServiceTests
             resources.Individuals.Should().NotContain(i => i.TypeIri == "http://d-wis.org/PrototypeData", "inferred types are not resources");
 
             // 7. Remove: the graphs and the endpoints go; a second remove says nothing was there.
-            (await client.RemoveManifestAsync(prepared.Manifest)).Removed.Should().BeTrue();
+            var remove = new RemoveRequest { Provider = prepared.Manifest.Provider, Name = prepared.Manifest.Name, Caller = "test" };
+            (await client.RemoveManifestAsync(remove)).Removed.Should().BeTrue();
             (await client.ListManifestsAsync(new Empty())).Manifests.Should().NotContain(m => m.Manifest.Provider == "SmartConnect-02");
             (await AskAsync(http, $"ASK {{ GRAPH <{Ingest.Endpoints.Graph}> {{ ?v <{Provenance.ManifestIdProperty}> \"{id.Value}\" }} }}")).Should().BeFalse("the endpoints went with the manifest");
-            (await client.RemoveManifestAsync(prepared.Manifest)).Removed.Should().BeFalse();
+            (await client.RemoveManifestAsync(remove)).Removed.Should().BeFalse();
 
             // 8. Abort: a staged manifest dropped before its commit.
             var part03 = await File.ReadAllTextAsync(HostFixture.ManifestPath(Part03));
@@ -120,7 +121,7 @@ public sealed class GrpcServiceTests
             // 9. Bad input.
             var notJson = async () => await client.PrepareManifestAsync(new PrepareRequest { ManifestJson = "not json" });
             (await notJson.Should().ThrowAsync<RpcException>()).Which.StatusCode.Should().Be(StatusCode.InvalidArgument);
-            var noRef = async () => await client.RemoveManifestAsync(new ManifestRef());
+            var noRef = async () => await client.RemoveManifestAsync(new RemoveRequest());
             (await noRef.Should().ThrowAsync<RpcException>()).Which.StatusCode.Should().Be(StatusCode.InvalidArgument);
         }
         finally

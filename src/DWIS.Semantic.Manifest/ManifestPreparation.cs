@@ -27,9 +27,6 @@ public static class ManifestPreparation
     /// <summary>Note code: the same variable id or unique name is listed more than once; the first entry is kept (note 57 of the design repository, M6.13).</summary>
     public const string DuplicateId = "duplicate-id";
 
-    /// <summary>Note code: the manifest has no <c>InjectionInformation</c>; the default aliases are used (note 64 of the design repository, M6.13).</summary>
-    public const string InjectionInformationDefaulted = "injection-information-defaulted";
-
     /// <summary>Completes the flags and drops injected variables.</summary>
     public static PreparedManifest Prepare(Blackboard.Contracts.Manifests.Manifest manifest)
     {
@@ -43,14 +40,9 @@ public static class ManifestPreparation
         }
 
         // A manifest serialised by the old DTOs may carry an explicit null here (the old performance suite's
-        // ManifestFactory does); the old server took it, so the defaults of the contract apply.
+        // ManifestFactory does); since the Contracts packages 1.0.0-edge.10 (M6.3) the record reads it as the default
+        // aliases itself, so there is nothing to default here and no note to add (the M6.13 note went with M6.5).
         var info = manifest.InjectionInformation;
-        if (info is null)
-        {
-            info = new InjectionInformation();
-            notes.Add(new ManifestNote(NoteSeverity.Info, InjectionInformationDefaulted,
-                $"The manifest has no InjectionInformation; the default aliases are used ({info.InjectedNodesNamespaceAlias}, {info.ProvidedVariablesNamespaceAlias}, {info.InjectedVariablesNamespaceAlias}, {info.InjectedVocabularyNamespaceAlias}).", null));
-        }
 
         // The same id listed more than once (the old server's own CLI example lists DownholePressure twice among its
         // variables and its nodes): one entry is kept, the author hears about it.

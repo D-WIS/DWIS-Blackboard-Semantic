@@ -4,6 +4,7 @@
 // security profiles, production by default, with milestone 5.8 (decisions D-69 and D-72).
 
 using DWIS.Blackboard.Configuration;
+using DWIS.Blackboard.Configuration.Security;
 using DWIS.Semantic.Host;
 using DWIS.Semantic.Host.Endpoints;
 using DWIS.Semantic.Host.Grpc;
@@ -58,6 +59,7 @@ builder.Services.Configure<StagingOptions>(builder.Configuration.GetSection(Sema
 builder.Services.Configure<InferenceOptions>(builder.Configuration.GetSection(SemanticOptions.InferenceSection));
 builder.Services.AddSingleton(storeOptions);
 builder.Services.AddSingleton(security);
+builder.Services.AddSingleton(ManifestAuthorization.From(security));
 builder.Services.AddSingleton(TimeProvider.System);
 security.ApplyToStoreClient(builder.Services.AddHttpClient<ITripleStore, FusekiStore>(http => http.Timeout = TimeSpan.FromMinutes(5)), storeOptions);
 builder.Services.AddSingleton(sp => new StagingTable(sp.GetRequiredService<TimeProvider>(), TimeSpan.FromSeconds(sp.GetRequiredService<IOptions<StagingOptions>>().Value.TimeLimitSeconds)));
