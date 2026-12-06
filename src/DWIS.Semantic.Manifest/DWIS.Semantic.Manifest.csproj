@@ -2,7 +2,15 @@
 
   <PropertyGroup>
     <Description>Manifest to RDF: validity flag completion, injected variables dropped, the IRI scheme of Appendix C.3, namespace translation on ingress (specification 3.6, Appendix C.2 and C.3).</Description>
+    <!-- A NuGet package (decision D-85, Appendix H.3): the repository README is the package readme. -->
+    <IsPackable>true</IsPackable>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>dwis;blackboard;rig-edition;semantic;rdf</PackageTags>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="/" Condition="Exists('../../README.md')" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="DWIS.Blackboard.Contracts" />

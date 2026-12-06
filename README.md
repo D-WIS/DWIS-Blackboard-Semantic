@@ -4,7 +4,7 @@ Part of DWIS Blackboard Rig Edition (GitHub topic `dwis-blackboard-rig-edition`)
 
 **Holds:** the semantic service: the `DWIS.Semantic.*` libraries (manifest, validation, store, query registration), the host, unit and contract tests, the Dockerfile.
 
-**Produces:** image `digiwells/dwis.blackboard.semantic` (`sha-<commit>` and `edge` from every merge to `main`, versioned from tags); NuGet packages for the libraries others reuse.
+**Produces:** image `digiwells/dwis.blackboard.semantic` (`sha-<commit>` and `edge` from every merge to `main`; the version from a tag, `latest` for a stable one); the five libraries as NuGet packages `DWIS.Semantic.Manifest`, `.Validation`, `.Store`, `.Ingest` and `.QueryRegistration` (decision D-85), `1.0.0-edge.<run>` from every merge and the released versions from tags, each release with its page, the packages and the image's SBOM attached.
 
 **Depends on:** `DWIS-Blackboard-Contracts`; Apache Jena Fuseki as the store (image built in `DWIS-Blackboard-Tests`).
 
@@ -105,6 +105,17 @@ The domain and range rules are off because the domain and range axioms of the vo
 Trunk-based (specification 10.2 in the design repository): branch from `main` as `feature/…`, `fix/…` or `chore/…`, open a pull request early, one approval and green CI, squash merge. Releases are git tags `vX.Y.Z[-alpha.N]` on `main`. The Blackboard API stays at version 2; Rig Edition artefacts start at 1.0.0.
 
 Work items live as issues with milestones M1 to M6 and are tracked on the organisation project [Rig Edition](https://github.com/orgs/D-WIS/projects/5).
+
+## Cutting a release
+
+A release is a tag on `main` (specification 10.2 and 10.3, decision D-81); the owner pushes it, after the Contracts release of the same version and a pull request that moves the Contracts pin in `Directory.Packages.props` to it. `.github/workflows/release.yml` does the rest: it builds and tests the tagged commit, packs the five libraries with the tag's version and pushes them to nuget.org with trusted publishing (the same login as the `edge` packages of `merge-main.yml`), builds the image with that version and pushes it as `digiwells/dwis.blackboard.semantic:<version>` (and `latest` when the version has no prerelease part), scans it, writes its CycloneDX SBOM, and creates the GitHub release on the tag with the notes generated from the pull requests merged since the previous tag, the packages and the SBOM attached. A version with a prerelease part (`1.0.0-alpha.1`) makes a prerelease page. A tag that is not on `main` fails the workflow.
+
+```powershell
+git tag v1.0.0-alpha.1 main
+git push origin v1.0.0-alpha.1
+```
+
+The order across the repositories, one tag each, the same version: Contracts first; then this repository and RealTime; then Tests, whose release runs the suites against the tagged images; then DevKit; the Design repository last. A dry run pushes nothing and creates no release: Actions, Release, "Run workflow" with a version, or any pull request that changes `release.yml`, which runs it with `0.0.0-pr.<run>`. The packages and the SBOM of a dry run are in the run's artifacts.
 
 ## Licence
 

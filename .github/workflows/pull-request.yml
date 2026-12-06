@@ -49,6 +49,9 @@ jobs:
           name: test-results
           path: TestResults
           if-no-files-found: ignore
+      - name: Pack the libraries (not pushed)
+        if: steps.sln.outputs.file != ''
+        run: dotnet pack "${{ steps.sln.outputs.file }}" -c Release --no-build -o artifacts/packages -p:PackageVersion=0.0.0-pr.${{ github.run_number }}
 
       - name: Build the image (not pushed)
         if: hashFiles('Dockerfile') != ''

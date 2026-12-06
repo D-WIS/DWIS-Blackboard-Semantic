@@ -2,7 +2,15 @@
 
   <PropertyGroup>
     <Description>Pre-processing pass of Appendix C.4: term checks, domain and range after subclass closure, functional conflicts, dangling references, disjointness, SHACL with dotNetRDF (decision D-29), unit against quantity; findings for the report of C.9.</Description>
+    <!-- A NuGet package (decision D-85, Appendix H.3): the repository README is the package readme. -->
+    <IsPackable>true</IsPackable>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>dwis;blackboard;rig-edition;semantic;rdf</PackageTags>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="/" Condition="Exists('../../README.md')" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="dotNetRdf.Shacl" />

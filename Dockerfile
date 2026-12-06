@@ -1,11 +1,13 @@
 # Image digiwells/dwis.blackboard.semantic (specification 10.1, R-ENG-2).
 # Build: docker build -t digiwells/dwis.blackboard.semantic:dev .
+# The release workflow passes the tag's version (--build-arg VERSION=1.0.0-alpha.1), so the assemblies carry it.
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+ARG VERSION=1.0.0-dev
 WORKDIR /source
 COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY src/ src/
-RUN dotnet publish src/DWIS.Semantic.Host/DWIS.Semantic.Host.csproj -c Release -o /app
+RUN dotnet publish src/DWIS.Semantic.Host/DWIS.Semantic.Host.csproj -c Release -o /app -p:Version=${VERSION}
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
