@@ -58,33 +58,6 @@ jobs:
           path: TestResults
           if-no-files-found: ignore
 
-      # The five libraries as NuGet packages (decision D-85), pushed as the Contracts packages are: trusted publishing
-      # with the NUGET_USER secret, gated on the NUGET_PUSH variable; each package id needs its policy on nuget.org once.
-      - name: Pack the libraries
-        if: steps.sln.outputs.file != ''
-        run: dotnet pack "${{ steps.sln.outputs.file }}" -c Release --no-build -o artifacts/packages -p:PackageVersion="$PACKAGE_VERSION"
-      - name: Upload packages
-        if: steps.sln.outputs.file != ''
-        uses: actions/upload-artifact@v7
-        with:
-          name: nuget-packages
-          path: artifacts/packages/*.nupkg
-          if-no-files-found: error
-      - name: Authenticate to NuGet.org with trusted publishing
-        if: steps.sln.outputs.file != '' && vars.NUGET_PUSH == 'true'
-        id: nuget-login
-        uses: NuGet/login@v1
-        with:
-          user: ${{ secrets.NUGET_USER }}
-      - name: Push edge packages
-        if: steps.sln.outputs.file != '' && vars.NUGET_PUSH == 'true'
-        env:
-          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
-        run: |
-          for p in artifacts/packages/*.nupkg; do
-            dotnet nuget push "$p" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
-          done
-
       - name: Note when the Docker Hub secrets are missing
         if: hashFiles('Dockerfile') != '' && env.DOCKERHUB_USERNAME == ''
         run: echo "::notice::DOCKERHUB_USERNAME and DOCKERHUB_TOKEN are not set; the image is built and scanned but not pushed."
@@ -120,3 +93,31 @@ jobs:
           gh api repos/D-WIS/DWIS-Blackboard-Tests/dispatches \
             -f event_type=semantic-edge \
             -F "client_payload[image]=digiwells/dwis.blackboard.semantic:sha-${{ github.sha }}"
+
+      # The five libraries as NuGet packages (decision D-85), pushed as the Contracts packages are: trusted publishing
+      # with the NUGET_USER secret, gated on the NUGET_PUSH variable; each package id needs its policy on nuget.org once.
+      # After the image: a refused package push (no policy yet) must not keep the edge image from Docker Hub.
+      - name: Pack the libraries
+        if: steps.sln.outputs.file != ''
+        run: dotnet pack "${{ steps.sln.outputs.file }}" -c Release --no-build -o artifacts/packages -p:PackageVersion="$PACKAGE_VERSION"
+      - name: Upload packages
+        if: steps.sln.outputs.file != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuget-packages
+          path: artifacts/packages/*.nupkg
+          if-no-files-found: error
+      - name: Authenticate to NuGet.org with trusted publishing
+        if: steps.sln.outputs.file != '' && vars.NUGET_PUSH == 'true'
+        id: nuget-login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+      - name: Push edge packages
+        if: steps.sln.outputs.file != '' && vars.NUGET_PUSH == 'true'
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+        run: |
+          for p in artifacts/packages/*.nupkg; do
+            dotnet nuget push "$p" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+          done
