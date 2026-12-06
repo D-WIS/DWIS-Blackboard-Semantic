@@ -2,7 +2,15 @@
 
   <PropertyGroup>
     <Description>Store client: Graph Store Protocol, SPARQL query and update, SHACL endpoint, health, behind a store-agnostic interface; Fuseki first (specification 3.2, 3.7).</Description>
+    <!-- A NuGet package (decision D-85, Appendix H.3): the repository README is the package readme. -->
+    <IsPackable>true</IsPackable>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>dwis;blackboard;rig-edition;semantic;rdf</PackageTags>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="/" Condition="Exists('../../README.md')" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="dotNetRdf" />

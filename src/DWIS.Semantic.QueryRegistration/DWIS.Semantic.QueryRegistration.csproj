@@ -2,7 +2,15 @@
 
   <PropertyGroup>
     <Description>Query registration: the ported QueryManager (one entry per query text, owners, snapshot, diff, rounds), the evaluator against the store, and the round after every change to the live description (specification 3.5, R-QR-1 to R-QR-3).</Description>
+    <!-- A NuGet package (decision D-85, Appendix H.3): the repository README is the package readme. -->
+    <IsPackable>true</IsPackable>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>dwis;blackboard;rig-edition;semantic;rdf</PackageTags>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="/" Condition="Exists('../../README.md')" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="../DWIS.Semantic.Store/DWIS.Semantic.Store.csproj" />
