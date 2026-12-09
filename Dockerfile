@@ -10,6 +10,10 @@ COPY src/ src/
 RUN dotnet publish src/DWIS.Semantic.Host/DWIS.Semantic.Host.csproj -c Release -o /app -p:Version=${VERSION}
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+# The base image's Ubuntu packages brought up to date at build time, so that a fix Ubuntu published after the base
+# image was made is in: the release scan (Trivy, CRITICAL and HIGH with a fix) blocks the release otherwise, as it
+# did on 9 December 2026 with CVE-2026-136270 in glibc.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app .
 # The HTTP API on 8080 and the gRPC service on 8081 (HTTP/2 without TLS needs a port of its own: without TLS
