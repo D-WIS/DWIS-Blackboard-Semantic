@@ -9,7 +9,7 @@ COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY src/ src/
 RUN dotnet publish src/DWIS.Semantic.Host/DWIS.Semantic.Host.csproj -c Release -o /app -p:Version=${VERSION}
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 # The base image's Ubuntu packages brought up to date at build time, so that a fix Ubuntu published after the base
 # image was made is in: the release scan (Trivy, CRITICAL and HIGH with a fix) blocks the release otherwise, as it
 # did on 9 December 2026 with CVE-2026-136270 in glibc.
