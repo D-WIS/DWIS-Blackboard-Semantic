@@ -25,7 +25,7 @@ public sealed class ManifestAuthorization
     {
         ArgumentNullException.ThrowIfNull(bindings);
         Profile = profile;
-        Bindings = bindings;
+        _bindings = bindings;
     }
 
     /// <summary>The check of the host's security set-up.</summary>
@@ -38,8 +38,10 @@ public sealed class ManifestAuthorization
     /// <summary>The profile in force.</summary>
     public SecurityProfile Profile { get; }
 
-    /// <summary>The bindings in force.</summary>
-    public ProviderBindings Bindings { get; }
+    /// <summary>The bindings in force: replaced whole when the providers file changes (D-88).</summary>
+    public ProviderBindings Bindings { get => _bindings; set => _bindings = value ?? throw new ArgumentNullException(nameof(value)); }
+
+    private ProviderBindings _bindings;
 
     /// <summary>
     /// Why <paramref name="caller"/> may not <paramref name="action"/> the manifests of <paramref name="provider"/> (the

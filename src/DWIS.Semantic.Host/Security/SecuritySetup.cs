@@ -9,7 +9,8 @@ namespace DWIS.Semantic.Host.Security;
 /// The security profile applied to the host at start-up (specification section 7, Appendix E, decision D-72).
 /// Production: the deployment certificate loaded, TLS on every configured Kestrel endpoint with the client
 /// certificate required (accepted when it chains or is the deployment certificate itself), the store reached over
-/// <c>https://</c> with a user name and a password, the providers file of T-SEC-3 read (D-82). Lab: everything plain,
+/// <c>https://</c> with a user name and a password, the providers file of T-SEC-3 read (D-82) and reloaded when it
+/// changes (D-88, <see cref="ProvidersFileWatch"/>). Lab: everything plain,
 /// announced in the log. A production start without the certificate, with a plain store address, without the store
 /// credentials or without the providers file is refused with the reason.
 /// </summary>
