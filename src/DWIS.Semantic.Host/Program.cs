@@ -60,6 +60,7 @@ builder.Services.Configure<InferenceOptions>(builder.Configuration.GetSection(Se
 builder.Services.AddSingleton(storeOptions);
 builder.Services.AddSingleton(security);
 builder.Services.AddSingleton(ManifestAuthorization.From(security));
+builder.Services.AddHostedService<ProvidersFileWatch>(); // the providers file reloaded when it changes (D-88)
 builder.Services.AddSingleton(TimeProvider.System);
 security.ApplyToStoreClient(builder.Services.AddHttpClient<ITripleStore, FusekiStore>(http => http.Timeout = TimeSpan.FromMinutes(5)), storeOptions);
 builder.Services.AddSingleton(sp => new StagingTable(sp.GetRequiredService<TimeProvider>(), TimeSpan.FromSeconds(sp.GetRequiredService<IOptions<StagingOptions>>().Value.TimeLimitSeconds)));
