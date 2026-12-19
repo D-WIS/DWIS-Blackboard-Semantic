@@ -197,6 +197,12 @@ public sealed class QueryManager : IDisposable
     /// <summary>The text of a registered query, or null when the id is unknown.</summary>
     public string? TextOf(int id) => Find(id)?.Query;
 
+    /// <summary>
+    /// True when the registered query has an ORDER BY (decision D-92): the order of its rows has a meaning, and its
+    /// diffs report a change of order (<see cref="QueryDiff.Ordered"/>). False for an unknown id.
+    /// </summary>
+    public bool IsOrdered(int id) => Find(id)?.Ordered ?? false;
+
     /// <summary>Releases everything a session owns (its close); returns the ids of the queries that went with it.</summary>
     public IReadOnlyList<int> ReleaseOwner(string owner)
     {
@@ -354,7 +360,7 @@ public sealed class QueryManager : IDisposable
         }
 
         var current = await Answer(evaluate, entry.Query, cancellationToken).ConfigureAwait(false);
-        var diff = QueryDiff.Between(entry.Id, entry.Result, current);
+        var diff = QueryDiff.Between(entry.Id, entry.Result, current, entry.Ordered);
         if (update)
         {
             entry.Result = current;
@@ -382,6 +388,9 @@ public sealed class QueryManager : IDisposable
         public int Id { get; } = id;
 
         public string Query { get; } = query;
+
+        // With an ORDER BY the order of the rows has a meaning: a change of order is reported too (D-92).
+        public bool Ordered { get; } = SparqlOrderBy.Has(query);
 
         public HashSet<string> Owners { get; } = new(StringComparer.Ordinal);
 

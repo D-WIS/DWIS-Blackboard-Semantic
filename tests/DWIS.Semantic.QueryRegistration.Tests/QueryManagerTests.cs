@@ -308,4 +308,30 @@ public sealed class QueryManagerTests
         await round;
         (await firstAnswer!)!.Added.Should().ContainSingle();
     }
+
+    [Fact]
+    public async Task A_change_of_order_is_reported_for_a_query_with_an_order_by_and_not_for_one_without()
+    {
+        // Decision D-92 (the old server's pull request 12): the manager reads the ORDER BY once, at the registration.
+        const string ordered = Query + " ORDER BY ?s";
+        var current = Result("one", "two", "three");
+        var manager = new QueryManager(Answering(_ => current));
+        var plain = manager.Register(Query, "A");
+        var sorted = manager.Register(ordered, "A");
+        manager.IsOrdered(plain).Should().BeFalse();
+        manager.IsOrdered(sorted).Should().BeTrue();
+        manager.IsOrdered(999).Should().BeFalse();
+        (await manager.SnapshotAsync(sorted, Ct))!.Added.Select(r => r[0]).Should().Equal("urn:test/one", "urn:test/two", "urn:test/three");
+        await manager.SnapshotAsync(plain, Ct);
+
+        current = Result("three", "one", "two");
+        var round = await manager.ResolveAllAsync(Ct);
+
+        var diff = round.Diffs.Should().ContainSingle("only the ordered query changed").Subject;
+        diff.QueryId.Should().Be(sorted);
+        diff.Added.Should().BeEmpty();
+        diff.Removed.Should().BeEmpty();
+        diff.Ordered.Select(r => r[0]).Should().Equal("urn:test/three", "urn:test/one", "urn:test/two");
+        (await manager.ResolveAllAsync(Ct)).Diffs.Should().BeEmpty("the new order is stored");
+    }
 }

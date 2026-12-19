@@ -293,7 +293,7 @@ public sealed class SemanticGrpcService : GrpcSemantic.SemanticBase
         }
 
         Log.QueryRegistered(_logger, id, owner, snapshot.Added.Length);
-        var result = new QuerySnapshot { QueryId = id };
+        var result = new QuerySnapshot { QueryId = id, Ordered = _queries.IsOrdered(id) };
         result.Variables.AddRange(snapshot.Variables);
         result.Rows.AddRange(snapshot.Added.Select(ToProto));
         return result;
@@ -368,6 +368,7 @@ public sealed class SemanticGrpcService : GrpcSemantic.SemanticBase
         result.Variables.AddRange(diff.Variables);
         result.Added.AddRange(diff.Added.Select(ToProto));
         result.Removed.AddRange(diff.Removed.Select(ToProto));
+        result.Ordered.AddRange(diff.Ordered.Select(ToProto));
         return result;
     }
 

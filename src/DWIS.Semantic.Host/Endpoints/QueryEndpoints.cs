@@ -1,6 +1,7 @@
 using System.Net.ServerSentEvents;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using DWIS.Semantic.QueryRegistration;
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -21,7 +22,8 @@ public sealed record QueryAnswer(int Id, IReadOnlyList<string> Variables, IReadO
 /// <param name="Variables">The variables of the rows.</param>
 /// <param name="Added">The rows that are in the answer now and were not before.</param>
 /// <param name="Removed">The rows that were in the answer before and are not now.</param>
-public sealed record QueryChange(int Id, IReadOnlyList<string> Variables, IReadOnlyList<IReadOnlyList<string?>> Added, IReadOnlyList<IReadOnlyList<string?>> Removed);
+/// <param name="Ordered">All the rows in the order of the answer, when the query has an ORDER BY and the order moved (decision D-92); left out otherwise.</param>
+public sealed record QueryChange(int Id, IReadOnlyList<string> Variables, IReadOnlyList<IReadOnlyList<string?>> Added, IReadOnlyList<IReadOnlyList<string?>> Removed, IReadOnlyList<IReadOnlyList<string?>>? Ordered);
 
 /// <summary>
 /// <c>/api/v1/queries</c> (specification 3.4, 3.5): registration for tools and tests. <c>POST</c> registers a
@@ -35,7 +37,7 @@ public static class QueryEndpoints
     /// <summary>The owner of the registrations made with <c>POST /queries</c>.</summary>
     public const string HttpOwner = "http";
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
     /// <summary>Maps the routes.</summary>
     public static RouteGroupBuilder MapQueries(this RouteGroupBuilder api)
@@ -104,7 +106,8 @@ public static class QueryEndpoints
 
     private static QueryAnswer Answer(QueryDiff snapshot) => new(snapshot.QueryId, snapshot.Variables, snapshot.Added.Select(Values).ToList());
 
-    private static QueryChange Change(QueryDiff diff) => new(diff.QueryId, diff.Variables, diff.Added.Select(Values).ToList(), diff.Removed.Select(Values).ToList());
+    private static QueryChange Change(QueryDiff diff) =>
+        new(diff.QueryId, diff.Variables, diff.Added.Select(Values).ToList(), diff.Removed.Select(Values).ToList(), diff.Ordered.IsEmpty ? null : diff.Ordered.Select(Values).ToList());
 
     private static IReadOnlyList<string?> Values(QueryRow row) => row.Values;
 }
