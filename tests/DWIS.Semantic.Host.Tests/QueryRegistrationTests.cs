@@ -313,4 +313,101 @@ public sealed class QueryRegistrationTests
             await Task.Delay(100);
         }
     }
+
+    /// <summary>Two data points, each with its own signal; the second call swaps the signals, so the order by signal flips.</summary>
+    private static string TwoPoints(bool swapped) => $$"""
+        {
+          "ManifestName": "ordered",
+          "Provider": { "Name": "Ordered-01", "Company": "D-WIS" },
+          "InjectionInformation": { "InjectedNodesNamespaceAlias": "nodes", "ProvidedVariablesNamespaceAlias": "pv", "InjectedVariablesNamespaceAlias": "variables" },
+          "ProvidedVariables": [
+            { "VariableID": "SPP", "DataType": "double", "Rank": 0 },
+            { "VariableID": "WOB", "DataType": "double", "Rank": 0 }
+          ],
+          "InjectedNodes": [
+            { "UniqueName": "P1", "BrowseName": "P1", "DisplayName": "P1", "TypeDictionaryURI": "DrillingDataPoint" },
+            { "UniqueName": "P2", "BrowseName": "P2", "DisplayName": "P2", "TypeDictionaryURI": "DrillingDataPoint" }
+          ],
+          "InjectedReferences": [
+            { "Subject": { "NameSpace": "nodes", "ID": "P1" }, "VerbURI": "http://ddhub.no/HasDynamicValue", "Object": { "NameSpace": "pv", "ID": "{{(swapped ? "WOB" : "SPP")}}" } },
+            { "Subject": { "NameSpace": "nodes", "ID": "P2" }, "VerbURI": "http://ddhub.no/HasDynamicValue", "Object": { "NameSpace": "pv", "ID": "{{(swapped ? "SPP" : "WOB")}}" } }
+          ]
+        }
+        """;
+
+    [Fact]
+    public async Task A_query_with_an_order_by_reports_a_change_of_order_with_the_full_order()
+    {
+        // Decision D-92 (the old server's pull request 12): the same rows in another order is a change for a query
+        // with an ORDER BY; the diff then carries all the rows in their order, and the snapshot says the query is ordered.
+        _host.SkipUnlessAvailable();
+        using var http = _host.CreateClient();
+        await HostFixture.WaitUntilLoadedAsync(http);
+        using var channel = GrpcChannel.ForAddress(_host.Factory.Server.BaseAddress, new GrpcChannelOptions { HttpHandler = _host.Factory.Server.CreateHandler() });
+        var client = new GrpcSemantic.SemanticClient(channel);
+        var id = ManifestId.Of(ManifestJson.Parse(TwoPoints(false)));
+        const string ordered = """
+            PREFIX ddhub: <http://ddhub.no/>
+            SELECT ?dp WHERE { ?dp ddhub:HasDynamicValue ?signal . FILTER (STRSTARTS(STR(?dp), "http://d-wis.org/Ordered-01/")) } ORDER BY ?signal
+            """;
+        using var stop = new CancellationTokenSource();
+        var diffs = new List<QueryDiff>();
+        try
+        {
+            var registered = await client.RegisterQueryAsync(new RegisterRequest { Query = ordered, Owner = "ordered session" });
+            registered.Ordered.Should().BeTrue("the query has an ORDER BY");
+            registered.Rows.Should().BeEmpty();
+            (await client.RegisterQueryAsync(new RegisterRequest { Query = DataPointsOf("Ordered-01"), Owner = "ordered session" })).Ordered.Should().BeFalse();
+
+            using var watch = client.WatchQueries(new WatchRequest { Watcher = "test" }, cancellationToken: stop.Token);
+            var reading = Task.Run(async () =>
+            {
+                await foreach (var diff in watch.ResponseStream.ReadAllAsync(stop.Token))
+                {
+                    if (diff.QueryId != registered.QueryId)
+                    {
+                        continue;
+                    }
+                    lock (diffs)
+                    {
+                        diffs.Add(diff);
+                    }
+                }
+            });
+
+            // Inject: both rows added, P1 (SPP) before P2 (WOB); the added rows hold the order, so no full order travels.
+            using (var content = new StringContent(TwoPoints(false), System.Text.Encoding.UTF8, "application/json"))
+            using (var posted = await http.PostAsync(new Uri("/api/v1/manifests", UriKind.Relative), content))
+            {
+                posted.StatusCode.Should().Be(HttpStatusCode.OK, await posted.Content.ReadAsStringAsync());
+            }
+            await WaitForAsync(() => diffs.Count >= 1);
+            diffs[0].Added.Select(r => r.Values[0]).Should().Equal("http://d-wis.org/Ordered-01/P1", "http://d-wis.org/Ordered-01/P2");
+            diffs[0].Removed.Should().BeEmpty();
+            diffs[0].Ordered.Should().BeEmpty();
+
+            // Update: the signals swapped, the same two rows in the other order: a diff with only the full order.
+            using (var content = new StringContent(TwoPoints(true), System.Text.Encoding.UTF8, "application/json"))
+            using (var put = await http.PutAsync(new Uri($"/api/v1/manifests/{id.Value}", UriKind.Relative), content))
+            {
+                put.StatusCode.Should().Be(HttpStatusCode.OK, await put.Content.ReadAsStringAsync());
+            }
+            await WaitForAsync(() => diffs.Count >= 2);
+            diffs[1].Added.Should().BeEmpty();
+            diffs[1].Removed.Should().BeEmpty();
+            diffs[1].Ordered.Select(r => r.Values[0]).Should().Equal("http://d-wis.org/Ordered-01/P2", "http://d-wis.org/Ordered-01/P1");
+
+            // A new subscriber's snapshot holds the rows in the new order.
+            var again = await client.RegisterQueryAsync(new RegisterRequest { Query = ordered, Owner = "another session" });
+            again.QueryId.Should().Be(registered.QueryId);
+            again.Rows.Select(r => r.Values[0]).Should().Equal("http://d-wis.org/Ordered-01/P2", "http://d-wis.org/Ordered-01/P1");
+        }
+        finally
+        {
+            await stop.CancelAsync();
+            await client.ReleaseOwnerAsync(new OwnerRef { Owner = "ordered session" });
+            await client.ReleaseOwnerAsync(new OwnerRef { Owner = "another session" });
+            using var cleanup = await http.DeleteAsync(new Uri($"/api/v1/manifests/{id.Value}", UriKind.Relative));
+        }
+    }
 }
